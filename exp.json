@@ -1,0 +1,287 @@
+{
+ "note": "What the run expects. Records, sizes and hashes are those of the published records. The lines under 'need' are copied from START-HERE.md of version v2.0, section 6, unless 'source' says otherwise; rep.py checks that each of those lines stands in the START-HERE.md it fetched.",
+ "v2": {
+  "record": "25555469",
+  "doi": "10.5281/zenodo.25555469",
+  "version": "v2.0",
+  "files": 15,
+  "bytes": 932685274,
+  "list": "SHA256SUMS.txt",
+  "list_sha256": "6376dc6d26cc2e72b8523993a99aeefabeba6f74806d505be4648101503458fb",
+  "archives": {
+   "pkg.zip": "e8b68b37391273b87e1cba96392e130b8f5f656da7810856715c9c00349da124",
+   "bplus.zip": "bb1e0069e11dee8b3ee0209ce315a94b835f54bbc3a363b68b2999cc6cd18359",
+   "scenes.zip": "e40dd23437d9f1fe949b871bbbc8b2ad34f351830f88975ecbfa4b30bfbea5b1"
+  },
+  "files_inside": 1463
+ },
+ "v1": {
+  "record": "24048340",
+  "doi": "10.5281/zenodo.24048340",
+  "files": 1,
+  "bytes": 46988079,
+  "md5": "79ae2680c8ca1e63662ea1c1066dcb5d",
+  "sha256": "dc8259364a48781997b349453cb690bdc4a2782816927c542404c88e4c21579a",
+  "save_as": "deb/in/v1.zip",
+  "files_taken_out": 36
+ },
+ "python": "3.10",
+ "commands": {
+  "check": {
+   "argv": [
+    "run.py",
+    "check"
+   ],
+   "kind": "integrity and input check",
+   "source": "START-HERE.md, section 6, order 1",
+   "need": [
+    "INTEGRITY PASSED for the files that are here, and the versions are right"
+   ],
+   "record_seconds": 5
+  },
+  "addcheck": {
+   "argv": [
+    "add.py",
+    "check"
+   ],
+   "kind": "integrity and input check",
+   "source": "START-HERE.md, section 6, first table (named there without a line to print)",
+   "need": [],
+   "record_seconds": null
+  },
+  "tables": {
+   "argv": [
+    "run.py",
+    "tables"
+   ],
+   "kind": "table reconstruction",
+   "source": "START-HERE.md, section 6, order 2",
+   "need": [
+    "tables: 328 cells compared, 328 expected, 0 different",
+    "added tables: 743 cells compared, 743 expected, 0 different"
+   ],
+   "record_seconds": 4
+  },
+  "quick": {
+   "argv": [
+    "add.py",
+    "quick"
+   ],
+   "kind": "limited recomputation",
+   "source": "START-HERE.md, section 6, order 3",
+   "need": [
+    "quick: comparisons with stored files planned 4, made 4, equal 4",
+    "quick: EQUAL TO THE RECORD"
+   ],
+   "record_seconds": 21
+  },
+  "full": {
+   "argv": [
+    "run.py",
+    "full",
+    "--jobs",
+    "4",
+    "--watch"
+   ],
+   "kind": "reproduction from the prepared scenes",
+   "source": "START-HERE.md, section 6, order 4",
+   "need": [
+    "threshold files read again and compared with the stored fits: 54 of 54 equal",
+    "replays: 14 of 14 compared equal",
+    "results: 41 of 41 planned files compared",
+    "ITEMS, THRESHOLDS, REPLAYS, STATISTICS AND TABLES EQUAL TO THE RECORD",
+    "refused outside the package: 0 []"
+   ],
+   "record_seconds": 8614
+  },
+  "a19": {
+   "argv": [
+    "add.py",
+    "full",
+    "a19"
+   ],
+   "kind": "reproduction from the prepared scenes",
+   "source": "START-HERE.md, section 6, order 5",
+   "need": [
+    "full a19: comparisons with stored files planned 14, made 14, equal 14",
+    "full a19: EQUAL TO THE RECORD"
+   ],
+   "record_seconds": 2899
+  },
+  "grp": {
+   "argv": [
+    "add.py",
+    "full",
+    "grp"
+   ],
+   "kind": "reproduction from the prepared scenes and the stored calibration items",
+   "source": "START-HERE.md, section 6, order 6",
+   "need": [
+    "full grp: comparisons with stored files planned 21, made 21, equal 21",
+    "full grp: EQUAL TO THE RECORD"
+   ],
+   "record_seconds": 518
+  },
+  "stats": {
+   "argv": [
+    "run.py",
+    "stats",
+    "--jobs",
+    "4",
+    "--watch"
+   ],
+   "kind": "statistical recomputation",
+   "source": "START-HERE.md, section 6, order 7, and its paragraph on --watch",
+   "need": [
+    "results: 27 of 27 planned files compared",
+    "STATISTICS AND TABLES EQUAL TO THE RECORD",
+    "refused outside the package: 0 []"
+   ],
+   "record_seconds": 1433
+  },
+  "again": {
+   "argv": [
+    "run.py",
+    "full",
+    "--again",
+    "--jobs",
+    "4",
+    "--watch"
+   ],
+   "kind": "check of saved replays (a further command, not in the ordered list)",
+   "source": "the command: START-HERE.md, section 6, 'Two further commands'. The lines to print: the author's recorded run of 22 December 2026; START-HERE.md names none for it, except the count of the watcher",
+   "need": [
+    "replays: 14 of 14 compared equal",
+    "results: 41 of 41 planned files compared",
+    "REPLAYS COMPARED AGAIN, STATISTICS AND TABLES COMPUTED AGAIN FROM THEM: EQUAL TO THE RECORD",
+    "refused outside the package: 0 []"
+   ],
+   "need_not_in_guide": [
+    "REPLAYS COMPARED AGAIN, STATISTICS AND TABLES COMPUTED AGAIN FROM THEM: EQUAL TO THE RECORD"
+   ],
+   "record_seconds": 1472
+  },
+  "bplus": {
+   "argv": [
+    "run.py",
+    "bplus",
+    "--jobs",
+    "4",
+    "--watch"
+   ],
+   "kind": "statistical recomputation, reduced route without scenes (a further command, not in the ordered list)",
+   "source": "the command: START-HERE.md, section 6, 'Two further commands'. The lines to print: the author's recorded run of 22 December 2026; START-HERE.md names none for it, except the count of the watcher",
+   "need": [
+    "54 of 54 equal",
+    "25 OF THE 27 STATISTICS FILES AND THE TABLES EQUAL TO THE RECORD",
+    "refused outside the package: 0 []"
+   ],
+   "need_not_in_guide": [
+    "25 OF THE 27 STATISTICS FILES AND THE TABLES EQUAL TO THE RECORD"
+   ],
+   "record_seconds": 2336
+  }
+ },
+ "refuse_without_v1": [
+  "stats",
+  "full",
+  "bplus",
+  "a19",
+  "grp"
+ ],
+ "plans": {
+  "trial": {
+   "what": "the three short commands with version v2.0 alone; then the five long commands have to refuse to start; then release v1.0 is added and the check runs again",
+   "archives": [
+    "pkg.zip",
+    "bplus.zip",
+    "scenes.zip"
+   ],
+   "steps": [
+    "check",
+    "tables",
+    "quick",
+    "refuse",
+    "v1",
+    "check_v1",
+    "addcheck"
+   ],
+   "inputs_all_here": "all"
+  },
+  "main": {
+   "what": "START-HERE.md, section 6, orders 4 to 6, in one folder and in that order",
+   "archives": [
+    "pkg.zip",
+    "bplus.zip",
+    "scenes.zip"
+   ],
+   "steps": [
+    "v1",
+    "check_v1",
+    "full",
+    "a19",
+    "grp"
+   ],
+   "inputs_all_here": "all"
+  },
+  "added": {
+   "what": "START-HERE.md, section 6, orders 5 and 6, in a folder of their own, without 'full' before them; the author's recorded runs had them after 'full'",
+   "archives": [
+    "pkg.zip",
+    "bplus.zip",
+    "scenes.zip"
+   ],
+   "steps": [
+    "v1",
+    "check_v1",
+    "a19",
+    "grp"
+   ],
+   "inputs_all_here": "all"
+  },
+  "stats": {
+   "what": "START-HERE.md, section 6, order 7, in a folder of its own",
+   "archives": [
+    "pkg.zip",
+    "bplus.zip",
+    "scenes.zip"
+   ],
+   "steps": [
+    "v1",
+    "check_v1",
+    "stats"
+   ],
+   "inputs_all_here": "all"
+  },
+  "again": {
+   "what": "the further command 'full --again' directly after 'full', as in the author's recorded runs",
+   "archives": [
+    "pkg.zip",
+    "bplus.zip",
+    "scenes.zip"
+   ],
+   "steps": [
+    "v1",
+    "check_v1",
+    "full",
+    "again"
+   ],
+   "inputs_all_here": "all"
+  },
+  "bplus": {
+   "what": "the further command 'bplus' in a folder that holds pkg.zip, bplus.zip and release v1.0 only, as it was tested",
+   "archives": [
+    "pkg.zip",
+    "bplus.zip"
+   ],
+   "steps": [
+    "v1",
+    "check_v1",
+    "bplus"
+   ],
+   "inputs_all_here": [
+    "inputs of run.py bplus:"
+   ]
+  }
+ }
+}

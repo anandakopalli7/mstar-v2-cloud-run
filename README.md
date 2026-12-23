@@ -26,6 +26,7 @@ Nothing of the materials is stored here. Every run fetches them from the two rec
 |---|---|---|
 | `trial` | `run.py check`, `run.py tables`, `add.py quick`; the five long commands have to refuse without release v1.0; then release v1.0 is added and the check runs again | section 6, orders 1 to 3; section 5, step 6 |
 | `main` | `run.py full --jobs 4 --watch`, `add.py full a19`, `add.py full grp`, in one folder | section 6, orders 4 to 6 |
+| `added` | `add.py full a19`, `add.py full grp`, in a folder of their own, without `run.py full` before them. The author's recorded runs had them after `run.py full`. This plan is for the case that the six-hour limit leaves `main` no time for them | section 6, orders 5 and 6 |
 | `stats` | `run.py stats --jobs 4 --watch`, in a folder of its own | section 6, order 7 |
 | `again` | `run.py full`, then `run.py full --again` | section 6, "Two further commands" |
 | `bplus` | `run.py bplus --jobs 4 --watch`, in a folder with `pkg.zip`, `bplus.zip` and release v1.0 only | section 6, "Two further commands" |
