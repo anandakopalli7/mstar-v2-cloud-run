@@ -238,12 +238,40 @@ def call(argv, cwd, log, timeout=None, env=None):
     return (None if late else code), b"".join(buf).decode("utf-8", "replace"), round(time.time() - t, 1)
 
 
+CORE = r"""
+import ctypes, glob, os
+out = []
+for name in ("numpy", "scipy"):
+    mod = __import__(name); base = os.path.dirname(os.path.dirname(mod.__file__))
+    for d in sorted(glob.glob(os.path.join(base, name + ".libs", "*openblas*"))):
+        try: lib = ctypes.CDLL(d)
+        except Exception: out.append(name + ": library not loaded"); continue
+        got = None
+        for sym in ("openblas_get_corename64_", "openblas_get_corename", "scipy_openblas_get_corename64_", "scipy_openblas_get_corename"):
+            try: f = getattr(lib, sym); f.restype = ctypes.c_char_p; got = f().decode(); break
+            except AttributeError: pass
+        out.append("%s: %s" % (name, got or "name not found"))
+print("; ".join(out) or "no such library found")
+"""
+SETTINGS = ("OPENBLAS_CORETYPE", "NPY_DISABLE_CPU_FEATURES")       # not part of the published procedure; recorded when a run has them
+
+
+def routines():
+    """Which processor routines the linear-algebra libraries of numpy and scipy chose on this machine (information only, nothing is compared with it)."""
+    try: la = subprocess.run([PY, "-c", CORE], capture_output=True, text=True, timeout=300).stdout.strip() or "not read"
+    except Exception as e: la = "not read: %r" % e
+    EV["environment"]["linear_algebra_routines"] = la; EV["environment"]["settings_of_this_run"] = {k: os.environ[k] for k in SETTINGS if k in os.environ}
+    say("linear-algebra routines chosen on this processor: %s; settings of this run: %s" % (la, EV["environment"]["settings_of_this_run"] or "none"))
+    print("::notice title=Linear-algebra routines::%s%s" % (la, "".join(" | %s=%s" % kv for kv in EV["environment"]["settings_of_this_run"].items())), flush=True)
+
+
 def environment(given, base=None):
     global PY
     log = os.path.join(EVD, "log", "env.txt")
     if given:
         PY = os.path.abspath(given); out = subprocess.run([PY, "-c", "import sys; print(sys.version.split()[0])"], capture_output=True, text=True).stdout.strip()
         EV["environment"] = {"how": "an interpreter that was already on this machine was given to the program; nothing was installed in this run", "python": out}
+        routines()
         return step("interpreter given: Python " + out, out.startswith(EXP["python"] + "."))
     base = os.path.abspath(base) if base else sys.executable
     full = subprocess.run([base, "-c", "import sys; print(' '.join(sys.version.split()))"], capture_output=True, text=True).stdout.strip()
@@ -261,6 +289,7 @@ def environment(given, base=None):
                          "place": "outside the package folder, as in the author's recorded runs (START-HERE.md, section 5, step 4)", "lines": [" ".join(a[1:]) for a in lines], "exit_codes": codes,
                          "python": full.split()[0], "python_build": full, "interpreter": base if base != sys.executable else "the one this program runs under",
                          "pip": pv.split(" from ")[0], "installed": fr}
+    if codes == [0, 0]: routines()
     return step("environment made: Python %s, %s" % (full.split()[0], ", ".join(fr)), codes == [0, 0], exit_codes=codes)
 
 
@@ -358,13 +387,14 @@ def seal(plan, ok):
         EV["folder_at_the_end"] = dict(v, bytes=size, note="for information: files of the archives that a command replaced are listed as changed")
     EV["ended"] = now(); EV["seconds"] = round(time.time() - T0); EV["passed"] = bool(ok); save()
     m = EV.get("machine", {}); L = ["# Run of the reproduction materials v2.0: plan `%s`" % plan, "",
-        "**%s.** %s" % ("PASSED" if ok else "NOT PASSED: at least one step failed or was not started", EXP["plans"][plan]["what"].capitalize() + "."), "",
+        "**%s.** %s" % ("PASSED" if ok else "NOT PASSED: at least one step failed or was not started", EXP["plans"][plan]["what"].capitalize() + "."), ""] + (
+        ["**Diagnostic run, not the published procedure: it was started with %s.** Its result says what that setting does on this processor and nothing more." % ", ".join("`%s=%s`" % kv for kv in EV["environment"]["settings_of_this_run"].items()), ""] if EV.get("environment", {}).get("settings_of_this_run") else []) + [
         "A pass shows that this machine, with the files fetched from the two published records, printed the lines that `START-HERE.md` asks for. "
         "The run was started by the author of the materials. It is not an independent validation and not a test of the method.", "",
         "- Records: https://doi.org/%s (version %s) and https://doi.org/%s (release v1.0)" % (EXP["v2"]["doi"], EXP["v2"]["version"], EXP["v1"]["doi"]),
         "- SHA-256 of the fetched checksum list: `%s`" % EV.get("v2", {}).get("files", {}).get(EXP["v2"]["list"], {}).get("sha256"),
         "- Machine: %s; %s (AVX-512F: %s); %s logical processors; %.1f GB memory" % (m.get("platform"), m.get("processor"), {True: "yes", False: "no"}.get(m.get("avx512f"), "not read"), m.get("logical_cpus"), m.get("memory_bytes", 0) / 2**30),
-        "- Environment: %s" % json.dumps({k: v for k, v in EV.get("environment", {}).items() if k in ("how", "python", "python_build", "pip", "installed")}, ensure_ascii=False),
+        "- Environment: %s" % json.dumps({k: v for k, v in EV.get("environment", {}).items() if k in ("how", "python", "python_build", "pip", "installed", "linear_algebra_routines", "settings_of_this_run")}, ensure_ascii=False),
         "- Started %s, ended %s (%d s)" % (EV["started"], EV["ended"], EV["seconds"])]
     if m.get("run_url"): L.append("- Run: %s (commit `%s`)" % (m["run_url"], m["github"].get("GITHUB_SHA")))
     L += ["", "## Steps", "", "| Result | Step |", "|---|---|"] + ["| %s | %s |" % ("ok" if s["ok"] else "**FAILED**", s["step"]) for s in EV["steps"]]
