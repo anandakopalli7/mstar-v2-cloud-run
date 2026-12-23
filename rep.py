@@ -253,11 +253,14 @@ def environment(given, base=None):
 # ---------------------------------------------------------------- the commands of the package
 
 def numbers(txt):
-    rows = re.findall(r"^(\S+)\s+(\d+) numbers,\s+(\d+) identical, largest difference (\S+)\s*$", txt, re.M)
+    """The package's lines 'FILE  N numbers,  M identical, largest difference X', also where the package adds 'DIFFERENT: k, e.g. [...]'."""
+    rows = re.findall(r"^(\S+)\s+(\d+) numbers,\s+(\d+) identical, largest difference (\S+)[ \t]*(DIFFERENT: \d+.*)?$", txt, re.M)
     if not rows: return None
-    d = [float(r[3]) for r in rows]
+    d = [float(r[3]) for r in rows]; noted = {r[0]: r[4].strip()[:400] for r in rows if r[4]}
     return {"result_files_with_a_count": len(rows), "numbers": sum(int(r[1]) for r in rows), "identical": sum(int(r[2]) for r in rows),
-            "equal_within_the_tolerance_only": sum(int(r[1]) - int(r[2]) for r in rows), "largest_difference": max(d)}
+            "not_identical": sum(int(r[1]) - int(r[2]) for r in rows), "largest_difference": max(d),
+            "files_where_the_package_notes_a_difference": noted,
+            "the_package_s_own_total": next((l.strip()[:400] for l in txt.splitlines() if l.startswith("results:")), None)}
 
 
 def keep_steps(label):
@@ -355,7 +358,7 @@ def seal(plan, ok):
     for e in EV["commands"]:
         res = "not started" if e.get("not_started") else "ok" if e["passed"] else "**FAILED**"
         need = e.get("expected") or ("%d of %d printed" % (sum(e.get("lines_asked_for", {}).values()), len(e.get("lines_asked_for", {}))) if "lines_asked_for" in e else e.get("why", ""))
-        n = e.get("numbers_compared"); num = "%d in %d files: %d identical, %d within the tolerance, largest difference %g" % (n["numbers"], n["result_files_with_a_count"], n["identical"], n["equal_within_the_tolerance_only"], n["largest_difference"]) if n else ""
+        n = e.get("numbers_compared"); num = "%d in %d files: %d identical, %d not identical, largest difference %g; files where the package notes a difference: %d" % (n["numbers"], n["result_files_with_a_count"], n["identical"], n["not_identical"], n["largest_difference"], len(n["files_where_the_package_notes_a_difference"])) if n else ""
         L.append("| %s | `%s` | %s | %s | %s | %s | %s |" % (res, e["command"], e.get("exit"), e.get("seconds", ""), e.get("seconds_on_record") or "", need, num))
     open(os.path.join(EVD, "SUMMARY.md"), "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
     hits = []; names = {k for k in os.environ if re.search(r"TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY", k, re.I)}; vals = {os.environ[k] for k in names if len(os.environ[k]) >= 8}
