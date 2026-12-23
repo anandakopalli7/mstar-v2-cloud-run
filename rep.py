@@ -83,8 +83,18 @@ def sysinfo(quiet=False):
 
 # ---------------------------------------------------------------- fetching
 
-def get_json(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=dict(UA, Accept="application/json")), timeout=120) as r: return json.load(r)
+def ask(url, read, accept=None, tries=6):
+    """One request for a description or an address, tried again when the server does not answer properly (as a download is)."""
+    err = None
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=dict(UA, Accept=accept) if accept else UA), timeout=120) as r: return read(r)
+        except Exception as e:
+            err = repr(e); say("   no proper answer from %s (%s), try %d of %d" % (url, err[:200], k + 1, tries)); time.sleep(20 * (k + 1))
+    raise RuntimeError("no proper answer from %s: %s" % (url, err))
+
+
+def get_json(url): return ask(url, json.load, "application/json")
 
 
 def download(url, dest, tries=4):
@@ -110,7 +120,7 @@ def record(which):
         F[key] = {"bytes": f.get("size"), "md5": str(f.get("checksum") or "").replace("md5:", ""),
                   "url": (API % x["record"]) + "/files/" + urllib.parse.quote(key) + "/content"}
     doi = j.get("doi") or ((j.get("pids") or {}).get("doi") or {}).get("identifier")
-    with urllib.request.urlopen(urllib.request.Request("https://doi.org/" + x["doi"], headers=UA), timeout=120) as r: landed = r.geturl().split("?")[0]
+    landed = ask("https://doi.org/" + x["doi"], lambda r: r.geturl().split("?")[0])
     meta = j.get("metadata") or {}
     return {"record_url": "https://zenodo.org/records/" + x["record"], "doi": doi, "doi_expected": x["doi"], "doi_leads_to": landed,
             "version": meta.get("version"), "publication_date": meta.get("publication_date"), "title": meta.get("title"),
