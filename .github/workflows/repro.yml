@@ -51,7 +51,15 @@ jobs:
           python-version: "3.10"
 
       - name: The processor of this runner
-        run: python -B rep.py machine
+        run: python -B rep.py machine | tee machine.txt
+
+      - name: Keep the processor line at once, so it can be read while the run goes on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: machine-${{ inputs.plan }}-run${{ github.run_id }}-${{ github.run_attempt }}
+          path: machine.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: uv, the tool that fetches the exact interpreter
         if: inputs.python == '3.10.22'
