@@ -9,6 +9,7 @@ It is not an independent validation and not a test of the method.
 
 Only Python's own modules are used here.
 Usage:  python -B rep.py plan PLAN  [--root DIR] [--ev DIR] [--base EXE] [--python EXE] [--budget-min N]     (PLAN: a name in exp.json)
+        python -B rep.py machine     prints the processor of this machine and whether it has AVX-512F
   --base EXE     make the environment from this Python 3.10 and not from the one this program runs under
   --python EXE   use this interpreter for the package's commands and install nothing (a dry run of this program)
 """
@@ -51,12 +52,13 @@ def sha(path, alg="sha256"):
 
 # ---------------------------------------------------------------- the machine
 
-def sysinfo():
+def sysinfo(quiet=False):
     i = {"when": now(), "platform": platform.platform(), "system": platform.system(), "machine": platform.machine(),
          "logical_cpus": os.cpu_count(), "python_of_this_program": sys.version.split()[0]}
     try:
         if os.name == "nt":
             import ctypes, winreg
+            i["avx512f"] = bool(ctypes.windll.kernel32.IsProcessorFeaturePresent(41))          # PF_AVX512F_INSTRUCTIONS_AVAILABLE
 
             class M(ctypes.Structure):
                 _fields_ = [("n", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(k, ctypes.c_ulonglong) for k in "abcdefg"]
@@ -68,13 +70,15 @@ def sysinfo():
                 if line.startswith("MemTotal"): i["memory_bytes"] = int(line.split()[1]) * 1024
             for line in open("/proc/cpuinfo"):
                 if line.startswith("model name"): i["processor"] = line.split(":", 1)[1].strip(); break
+            i["avx512f"] = any(line.startswith("flags") and " avx512f" in line for line in open("/proc/cpuinfo"))
     except Exception as e: i["note"] = "processor or memory not read: %r" % (e,)
+    if quiet: return i
     i["disk_free_bytes_at_start"] = shutil.disk_usage(ROOT).free
     i["github"] = {k: os.environ[k] for k in GH if k in os.environ}
     g = i["github"]
     if "GITHUB_RUN_ID" in g: i["run_url"] = "%s/%s/actions/runs/%s" % (g.get("GITHUB_SERVER_URL", ""), g.get("GITHUB_REPOSITORY", ""), g["GITHUB_RUN_ID"])
     EV["machine"] = i; save()
-    say("machine:", i.get("platform"), "|", i.get("processor"), "|", i.get("logical_cpus"), "logical processors |", round(i.get("memory_bytes", 0) / 2**30, 1), "GB")
+    say("machine:", i.get("platform"), "|", i.get("processor"), "| AVX-512F:", i.get("avx512f"), "|", i.get("logical_cpus"), "logical processors |", round(i.get("memory_bytes", 0) / 2**30, 1), "GB")
 
 
 # ---------------------------------------------------------------- fetching
@@ -254,7 +258,7 @@ def environment(given, base=None):
 
 def numbers(txt):
     """The package's lines 'FILE  N numbers,  M identical, largest difference X', also where the package adds 'DIFFERENT: k, e.g. [...]'."""
-    rows = re.findall(r"^(\S+)\s+(\d+) numbers,\s+(\d+) identical, largest difference (\S+)[ \t]*(DIFFERENT: \d+.*)?$", txt, re.M)
+    rows = re.findall(r"^(\S+)\s+(\d+) numbers,\s+(\d+) identical, largest difference (\S+)[ \t]*(DIFFERENT: \d+[^\r\n]*)?\r?$", txt, re.M)
     if not rows: return None
     d = [float(r[3]) for r in rows]; noted = {r[0]: r[4].strip()[:400] for r in rows if r[4]}
     return {"result_files_with_a_count": len(rows), "numbers": sum(int(r[1]) for r in rows), "identical": sum(int(r[2]) for r in rows),
@@ -349,7 +353,7 @@ def seal(plan, ok):
         "The run was started by the author of the materials. It is not an independent validation and not a test of the method.", "",
         "- Records: https://doi.org/%s (version %s) and https://doi.org/%s (release v1.0)" % (EXP["v2"]["doi"], EXP["v2"]["version"], EXP["v1"]["doi"]),
         "- SHA-256 of the fetched checksum list: `%s`" % EV.get("v2", {}).get("files", {}).get(EXP["v2"]["list"], {}).get("sha256"),
-        "- Machine: %s; %s; %s logical processors; %.1f GB memory" % (m.get("platform"), m.get("processor"), m.get("logical_cpus"), m.get("memory_bytes", 0) / 2**30),
+        "- Machine: %s; %s (AVX-512F: %s); %s logical processors; %.1f GB memory" % (m.get("platform"), m.get("processor"), {True: "yes", False: "no"}.get(m.get("avx512f"), "not read"), m.get("logical_cpus"), m.get("memory_bytes", 0) / 2**30),
         "- Environment: %s" % json.dumps({k: v for k, v in EV.get("environment", {}).items() if k in ("how", "python", "python_build", "pip", "installed")}, ensure_ascii=False),
         "- Started %s, ended %s (%d s)" % (EV["started"], EV["ended"], EV["seconds"])]
     if m.get("run_url"): L.append("- Run: %s (commit `%s`)" % (m["run_url"], m["github"].get("GITHUB_SHA")))
@@ -375,6 +379,8 @@ def seal(plan, ok):
 
 def main():
     global ROOT, DL, R, EVD, PY, DEADLINE
+    if sys.argv[1:] == ["machine"]:                     # one line for the run's page, before anything is fetched
+        i = sysinfo(quiet=True); print("::notice title=Machine::%s | AVX-512F: %s | %s logical processors | %s" % (i.get("processor"), i.get("avx512f"), i.get("logical_cpus"), i.get("platform"))); return
     ap = argparse.ArgumentParser(); ap.add_argument("word", choices=["plan"]); ap.add_argument("plan", choices=sorted(EXP["plans"]))
     ap.add_argument("--root"); ap.add_argument("--ev"); ap.add_argument("--base"); ap.add_argument("--python"); ap.add_argument("--budget-min", type=float)
     a = ap.parse_args()

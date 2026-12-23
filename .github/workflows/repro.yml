@@ -50,6 +50,9 @@ jobs:
         with:
           python-version: "3.10"
 
+      - name: The processor of this runner
+        run: python -B rep.py machine
+
       - name: uv, the tool that fetches the exact interpreter
         if: inputs.python == '3.10.22'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951        # v10.4.2
