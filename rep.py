@@ -387,7 +387,7 @@ def seal(plan, ok):
         EV["folder_at_the_end"] = dict(v, bytes=size, note="for information: files of the archives that a command replaced are listed as changed")
     EV["ended"] = now(); EV["seconds"] = round(time.time() - T0); EV["passed"] = bool(ok); save()
     m = EV.get("machine", {}); L = ["# Run of the reproduction materials v2.0: plan `%s`" % plan, "",
-        "**%s.** %s" % ("PASSED" if ok else "NOT PASSED: at least one step failed or was not started", EXP["plans"][plan]["what"].capitalize() + "."), ""] + (
+        "**%s.** %s" % ("PASSED" if ok else "NOT PASSED: at least one step failed or was not started", EXP["plans"][plan]["what"][:1].upper() + EXP["plans"][plan]["what"][1:] + "."), ""] + (
         ["**Diagnostic run, not the published procedure: it was started with %s.** Its result says what that setting does on this processor and nothing more." % ", ".join("`%s=%s`" % kv for kv in EV["environment"]["settings_of_this_run"].items()), ""] if EV.get("environment", {}).get("settings_of_this_run") else []) + [
         "A pass shows that this machine, with the files fetched from the two published records, printed the lines that `START-HERE.md` asks for. "
         "The run was started by the author of the materials. It is not an independent validation and not a test of the method.", "",
