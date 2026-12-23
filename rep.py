@@ -8,7 +8,8 @@ A pass shows that this machine, with these files, printed the lines that START-H
 It is not an independent validation and not a test of the method.
 
 Only Python's own modules are used here.
-Usage:  python -B rep.py plan trial|main|stats|bplus|again  [--root DIR] [--ev DIR] [--python EXE] [--budget-min N]
+Usage:  python -B rep.py plan PLAN  [--root DIR] [--ev DIR] [--base EXE] [--python EXE] [--budget-min N]     (PLAN: a name in exp.json)
+  --base EXE     make the environment from this Python 3.10 and not from the one this program runs under
   --python EXE   use this interpreter for the package's commands and install nothing (a dry run of this program)
 """
 import argparse, csv, hashlib, json, os, platform, re, shutil, signal, subprocess, sys, threading, time, urllib.parse, urllib.request, zipfile
@@ -223,16 +224,18 @@ def call(argv, cwd, log, timeout=None, env=None):
     return (None if late else code), b"".join(buf).decode("utf-8", "replace"), round(time.time() - t, 1)
 
 
-def environment(given):
+def environment(given, base=None):
     global PY
     log = os.path.join(EVD, "log", "env.txt")
     if given:
         PY = os.path.abspath(given); out = subprocess.run([PY, "-c", "import sys; print(sys.version.split()[0])"], capture_output=True, text=True).stdout.strip()
         EV["environment"] = {"how": "an interpreter that was already on this machine was given to the program; nothing was installed in this run", "python": out}
         return step("interpreter given: Python " + out, out.startswith(EXP["python"] + "."))
-    if "%d.%d" % sys.version_info[:2] != EXP["python"]: return step("this program runs under Python %s, from which the environment is made" % EXP["python"], False, found=sys.version.split()[0])
+    base = os.path.abspath(base) if base else sys.executable
+    full = subprocess.run([base, "-c", "import sys; print(' '.join(sys.version.split()))"], capture_output=True, text=True).stdout.strip()
+    if not full.startswith(EXP["python"] + "."): return step("the interpreter from which the environment is made is Python %s" % EXP["python"], False, found=full, interpreter=base)
     venv = os.path.join(ROOT, "venv"); PY = os.path.join(venv, "Scripts", "python.exe") if os.name == "nt" else os.path.join(venv, "bin", "python")
-    lines = [[sys.executable, "-m", "venv", venv],
+    lines = [[base, "-m", "venv", venv],
              [PY, "-m", "pip", "install", "--require-hashes", "--only-binary", ":all:", "-r", "lock_win.txt"] if os.name == "nt" else [PY, "-m", "pip", "install", "-r", "requirements.txt"]]
     codes = []
     for a in lines:
@@ -242,8 +245,9 @@ def environment(given):
     pv = subprocess.run([PY, "-m", "pip", "--version"], capture_output=True, text=True).stdout.strip() if codes == [0, 0] else ""
     EV["environment"] = {"how": "ENV.md of the package: " + ("the Windows lines, with the files named by hash in lock_win.txt" if os.name == "nt" else "the line for another system (requirements.txt, without hashes), which ENV.md calls not tested"),
                          "place": "outside the package folder, as in the author's recorded runs (START-HERE.md, section 5, step 4)", "lines": [" ".join(a[1:]) for a in lines], "exit_codes": codes,
-                         "python": sys.version.split()[0], "pip": pv.split(" from ")[0], "installed": fr}
-    return step("environment made: Python %s, %s" % (sys.version.split()[0], ", ".join(fr)), codes == [0, 0], exit_codes=codes)
+                         "python": full.split()[0], "python_build": full, "interpreter": base if base != sys.executable else "the one this program runs under",
+                         "pip": pv.split(" from ")[0], "installed": fr}
+    return step("environment made: Python %s, %s" % (full.split()[0], ", ".join(fr)), codes == [0, 0], exit_codes=codes)
 
 
 # ---------------------------------------------------------------- the commands of the package
@@ -254,6 +258,17 @@ def numbers(txt):
     d = [float(r[3]) for r in rows]
     return {"result_files_with_a_count": len(rows), "numbers": sum(int(r[1]) for r in rows), "identical": sum(int(r[2]) for r in rows),
             "equal_within_the_tolerance_only": sum(int(r[1]) - int(r[2]) for r in rows), "largest_difference": max(d)}
+
+
+def keep_steps(label):
+    """After a failed command: the package's own step logs (new/log/*.txt), the last 100,000 bytes of each, at most 80 files."""
+    src = os.path.join(R, "new", "log"); dst = os.path.join(EVD, "log", label + "_steps"); n = 0
+    if not os.path.isdir(src): return 0
+    for f in sorted(os.listdir(src))[:80]:
+        q = os.path.join(src, f)
+        if f.endswith(".txt") and os.path.isfile(q):
+            os.makedirs(dst, exist_ok=True); open(os.path.join(dst, f), "wb").write(open(q, "rb").read()[-100000:]); n += 1
+    return n
 
 
 def command(name, label=None, timeout=900, refuse=False):
@@ -273,6 +288,7 @@ def command(name, label=None, timeout=900, refuse=False):
         m = re.search(r"refused outside the package: (\d+)", txt)
         if m: e["refused_outside_the_folder"] = int(m.group(1))
         e["inputs"] = [l.strip()[:200] for l in txt.splitlines() if l.strip().startswith("inputs of")]
+    if not e["passed"] and not refuse: e["step_logs_kept"] = keep_steps(label)
     EV["commands"].append(e); save(); say("%-6s %s  (exit %s, %s s)" % ("ok" if e["passed"] else "FAILED", label, code, s))
     return e
 
@@ -331,7 +347,7 @@ def seal(plan, ok):
         "- Records: https://doi.org/%s (version %s) and https://doi.org/%s (release v1.0)" % (EXP["v2"]["doi"], EXP["v2"]["version"], EXP["v1"]["doi"]),
         "- SHA-256 of the fetched checksum list: `%s`" % EV.get("v2", {}).get("files", {}).get(EXP["v2"]["list"], {}).get("sha256"),
         "- Machine: %s; %s; %s logical processors; %.1f GB memory" % (m.get("platform"), m.get("processor"), m.get("logical_cpus"), m.get("memory_bytes", 0) / 2**30),
-        "- Environment: %s" % json.dumps({k: v for k, v in EV.get("environment", {}).items() if k in ("how", "python", "pip", "installed")}, ensure_ascii=False),
+        "- Environment: %s" % json.dumps({k: v for k, v in EV.get("environment", {}).items() if k in ("how", "python", "python_build", "pip", "installed")}, ensure_ascii=False),
         "- Started %s, ended %s (%d s)" % (EV["started"], EV["ended"], EV["seconds"])]
     if m.get("run_url"): L.append("- Run: %s (commit `%s`)" % (m["run_url"], m["github"].get("GITHUB_SHA")))
     L += ["", "## Steps", "", "| Result | Step |", "|---|---|"] + ["| %s | %s |" % ("ok" if s["ok"] else "**FAILED**", s["step"]) for s in EV["steps"]]
@@ -357,7 +373,7 @@ def seal(plan, ok):
 def main():
     global ROOT, DL, R, EVD, PY, DEADLINE
     ap = argparse.ArgumentParser(); ap.add_argument("word", choices=["plan"]); ap.add_argument("plan", choices=sorted(EXP["plans"]))
-    ap.add_argument("--root"); ap.add_argument("--ev"); ap.add_argument("--python"); ap.add_argument("--budget-min", type=float)
+    ap.add_argument("--root"); ap.add_argument("--ev"); ap.add_argument("--base"); ap.add_argument("--python"); ap.add_argument("--budget-min", type=float)
     a = ap.parse_args()
     try: sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception: pass
@@ -369,7 +385,7 @@ def main():
     ok = False
     try:
         sysinfo()
-        ok = fetch_v2() and unpack(EXP["plans"][a.plan]["archives"]) and environment(a.python) and run_plan(a.plan)
+        ok = fetch_v2() and unpack(EXP["plans"][a.plan]["archives"]) and environment(a.python, a.base) and run_plan(a.plan)
     except Exception as e:
         import traceback
         step("the program itself ran to its end", False, error=repr(e), where=traceback.format_exc()[-1500:])
